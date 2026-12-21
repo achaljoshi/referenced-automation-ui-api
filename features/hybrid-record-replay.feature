@@ -6,7 +6,9 @@ Feature: Record through the API steps, replay inside a UI flow
   renders the recorded answer for a browser that never logged in. The replay refuses any request it has
   no recording for (onMiss defaults to fail), so the rendered name can only have come from the recording:
   anonymously, the real API answers the login prompt instead, as the first steps of the record scenario
-  and features/mocked-profile.feature show.
+  and features/mocked-profile.feature show. The replay first rewrites the recorded origins to this
+  landscape's host (each worker's sample server sits on its own port), the same portability a recording
+  reused against another environment would need.
 
   Scenario: Records the profile API traffic of the signed-in flow as the recording "hybrid-profile"
     Given I open the page "/profile.html"
