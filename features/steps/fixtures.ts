@@ -11,6 +11,8 @@ import { OwnRemoteHost, RemoteScenario, startStandInHost, stopStandInHost, type 
 import { SessionScenario } from './support/sessions';
 
 // The simulator's own made-up credentials (not real; never commit real ones - use .env.<name>.local or CI variables).
+// API_PASSWORD is the sample server's password: the generated auth feature reads it through {{env:API_PASSWORD}}.
+process.env.API_PASSWORD ??= 'secret';
 process.env.SAP_USER ??= 'TESTUSER';
 process.env.SAP_PASSWORD ??= 'correct-horse';
 process.env.SAP_CLIENT ??= '100';

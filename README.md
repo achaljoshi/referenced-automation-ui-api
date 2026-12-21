@@ -1,6 +1,6 @@
 # referenced-automation-ui-api
 
-Composes [`referenced-automation-ui`](../referenced-automation-ui), [`referenced-automation-api`](../referenced-automation-api), and [`referenced-automation-utils`](../referenced-automation-utils) as plain npm dependencies - **zero duplicated framework code**. This repo's only original content is glue: a tiny sample server, a few steps of its own, and Gherkin scenarios (plus a handful of plain specs, see [Where the behaviours live](#where-the-behaviours-live)) proving both frameworks work together in one test - including sharing session state between an API-driven step and a UI step with no manual token copy-pasting, and mocking a UI page's runtime API data with a helper imported from the API package.
+Composes [`referenced-automation-ui`](../referenced-automation-ui), [`referenced-automation-api`](../referenced-automation-api), and [`referenced-automation-utils`](../referenced-automation-utils) as plain npm dependencies - **zero duplicated framework code**. This repo's only original content is glue: a tiny sample server, a few steps of its own, and Gherkin scenarios proving both frameworks work together in one test - including sharing session state between an API-driven step and a UI step with no manual token copy-pasting, and mocking a UI page's runtime API data with a helper imported from the API package.
 
 ## Why this repo is almost entirely glue
 
@@ -28,9 +28,9 @@ No `document.cookie` scripting, no `context.addCookies()` bookkeeping - the sess
 
 ## Log in once, start every test logged in
 
-`tests/auth.setup.ts` logs in by API once and saves the browser state to `.auth/user.json` (git-ignored - it is a credential). `playwright.config.ts` passes `auth: { setupMatch, storageState }` to the shared `createPlaywrightConfig`, which adds a `setup` project and makes every browser project start with that state. `features/saved-login.feature` shows a scenario that does no login of its own.
+`tests/auth.setup.ts` logs in by API once and saves the browser state to `.auth/user.json` (git-ignored - it is a credential). It is setup infrastructure, not a test suite (decision D2). `playwright.config.ts` declares an explicit `setup` project matching only that file, and the single `bdd` project depends on it; the BDD project does not itself start from the saved state. `features/saved-login.feature` shows a scenario that does no login of its own.
 
-The Gherkin scenarios run in the `bdd` project, which has no saved login: every scenario starts with a clean browser (the anonymous state, or doing the login itself) and one that wants the saved login says so with `Given I start already logged in with the login saved by the setup project` (the `bdd` project depends on `setup`, so the file exists). A plain spec that needs a clean browser in a browser project opts out with `test.use({ storageState: ANONYMOUS })` (see `tests/support/generatedTest.ts`).
+The Gherkin scenarios run in the `bdd` project, which has no saved login: the merged fixtures in `features/steps/fixtures.ts` start every scenario from `ANONYMOUS`, so a scenario either stays anonymous or does the login itself. One that wants the saved login says so with `Given I start already logged in with the login saved by the setup project` (the `bdd` project depends on `setup`, so the file exists).
 
 ## One scenario across SAP GUI, API, database and SFTP
 
@@ -87,14 +87,14 @@ Scenario: An order created in SAP reaches the fulfilment API
 What makes the libraries one framework: they share **one `vars`** (a value remembered from SAP is `{{order}}` to the next API step) and one correlation id, and every string in every step understands `{{placeholders}}` (`{{env:X}}`, `{{uuid}}`, `{{random:email}}`, `{{date:+7d}}`). The hybrid feature logs in through the API and the browser is signed in, because the API client is built on the browser context's own request context (the same cookie jar).
 
 ```bash
-npm run test:bdd      # bddgen && playwright test --project=bdd   (npm test / test:smoke run bddgen first too)
+npm test              # bddgen && playwright test   (the setup project, then the bdd project; test:smoke / test:regression select scenarios by tag)
 ```
 
 The features run against in-process stand-ins (SAP simulator, the sample web server, the order landscape) so they work anywhere; for real systems remove the overrides in `features/steps/fixtures.ts` (they also fill in `SAP_USER`, `SAP_PASSWORD` and `SAP_CLIENT`, and a value set there beats a `.env` file) and the `sapGuiMode: 'attach'` pin of the `bdd` project in `playwright.config.ts`, then set `SAP_GUI_MODE` / `BASE_URL` / `API_BASE_URL` (see [Configuration reference](#configuration-reference)).
 
 ## Where the behaviours live
 
-Every behaviour of the sample landscape is a Gherkin scenario in `features/`; the plain Playwright specs left in `tests/` test the framework itself, not a behaviour (and `tests/support/` holds what both use).
+Every behaviour of the sample landscape is a Gherkin scenario in `features/`, including the framework-compliance, package-contract, converter and generated-output checks. `tests/support/` holds shared infrastructure used by the scenarios, and `tests/auth.setup.ts` is the setup project's login file, not a test suite.
 
 | Behaviour | Feature | Tags |
 |---|---|---|
@@ -106,19 +106,18 @@ Every behaviour of the sample landscape is a Gherkin scenario in `features/`; th
 | an order saved in SAP read back from the database, SFTP and fulfilment API; a disagreement, a missing delivery, two orders, the kept order | `features/order-to-cash-trace.feature` | `@e2e` |
 | an order created in SAP reaches the fulfilment API | `features/order-to-cash.feature` | `@e2e` |
 | sales orders in SAP | `features/sap-sales-order.feature` | `@sapgui @smoke` |
+| the SAP package's `byControlId` / `waitForUI5Ready` helpers, isolated on a UI5-style page | `features/sap-ui5-helpers.feature` | `@sapgui @smoke` |
+| API traffic recorded through the API steps and replayed inside a UI flow | `features/hybrid-record-replay.feature` | `@hybrid @regression` |
+| the installed utils package's config, logger, placeholders and correlation-id pieces resolve and work | `features/utils-contract.feature` | `@utils @regression` |
+| the installed API package's `ApiClient`, `MockServer`, `mockApiRoute` and step registration resolve and work | `features/api-contract.feature` | `@api @regression` |
+| configuration and Windows-documentation drift guards, with negative controls | `features/framework-compliance.feature` | `@compliance @regression` |
+| the converters still produce the committed generated features, with refusal checks | `features/converters.feature` | `@converters @regression` |
+| the committed converter output for the sample login API | `features/generated-auth.feature` | `@api` per scenario |
+| the committed converter output for the recorded profile and dashboard flow | `features/generated-profile-and-dashboard.feature` | `@ui` |
 
-Plain specs that stay, and why they are not scenarios:
+This repo is BDD-only: there are no plain Playwright test specs. The only TypeScript entry point under `tests/` outside `tests/support/**` is `tests/auth.setup.ts`, which stays as setup infrastructure under decision D2 and runs only in the `setup` project.
 
-| Spec | Why it stays a plain spec |
-|---|---|
-| `tests/envDocs.spec.ts`, `tests/windowsDocs.spec.ts` | documentation drift guards with negative controls (text and files, no product behaviour) |
-| `tests/converters.spec.ts` | drift check of the two converters' output against `tests/generated/` |
-| `tests/generated/ui`, `tests/generated/api` | the converters' committed output, run as the converters make it (the point is that it is what the converter produces) |
-| `tests/utilsMethods.spec.ts`, `tests/apiMethods.spec.ts` | thin "does the installed package resolve and work" import checks (the utils and API packages test their own methods in their own repos); deliberately not tagged `@smoke` |
-| `tests/sapHelpers.spec.ts` | the SAP package's `byControlId` / `waitForUI5Ready` library functions on a fixture page |
-| `tests/auth.setup.ts` | the `setup` project that saves the login |
-
-`npm run test:smoke` and `npm run test:regression` select scenarios and specs by the same tags as before; the scenarios run in the `bdd` project only (Chromium by default, once in the `bdd` CI job), the specs in every browser project.
+`npm run test:smoke` and `npm run test:regression` select scenarios by tag; all scenarios run in the single `bdd` project (desktop Chromium, once in the `bdd` CI job), after the `setup` project has saved the login.
 
 ## Converting recordings and curl commands
 
@@ -126,38 +125,33 @@ Both converters ship in the packages this repo depends on, so they are here alre
 
 ```bash
 npx playwright codegen http://localhost:3000/profile.html --output recordings/profile.spec.ts
-npm run convert:ui        # ui-codegen-to-playwright recordings --out tests/generated/ui   -> actions / locators / assertions
-npm run convert:api       # api-curl-to-playwright curl --out tests/generated/api          -> apiClient / auth classes / response assertions
+npm run convert:ui        # ui-codegen-to-playwright recordings/profile-and-dashboard.spec.ts --out features/generated-profile-and-dashboard.feature
+npm run convert:api       # api-curl-to-playwright curl/auth.curl --out features/generated-auth.feature --force
 ```
 
 To run a converter with other arguments, pass them after `--` or call the bin directly (both work here because the packages are dependencies; the same lines work in bash and PowerShell):
 
 ```bash
-npm run convert:ui -- recordings --out tests/generated/ui --page-objects
+npm run convert:ui -- recordings/profile-and-dashboard.spec.ts --stdout
 npx ui-codegen-to-playwright recordings/profile-and-dashboard.spec.ts --stdout
-npx api-curl-to-playwright curl --out tests/generated/api --test-import ../../support/generatedTest
+npx api-curl-to-playwright curl/auth.curl --stdout
 ```
 
-`tests/windowsDocs.spec.ts` checks that every `bin` a script in `package.json` runs is really in `node_modules/.bin`; if it fails, the install did not run or failed (see [Windows first run](#windows-first-run)).
+`features/framework-compliance.feature` checks that every `bin` a script in `package.json` runs is really in `node_modules/.bin`; if it fails, the install did not run or failed (see [Windows first run](#windows-first-run)).
 
-Every converted test starts with objects its steps only refer to - change an input or fix a locator once, at the top: the UI test has `CONSTANTS` (URLs, typed values, expected values) and `LOCATORS` (every element, named once); the API test has `CONSTANTS` (queries, headers, bodies sent; expected status, fields, headers, timing) and `ENDPOINTS` (the path of every call). `recordings/profile-and-dashboard.spec.ts` and `curl/auth.curl` are worked examples; `tests/generated/` holds what they produce and runs in the suite (`tests/converters.spec.ts` fails if a package upgrade changes the output). Typed passwords and curl credentials are read from the environment, never written into the generated tests. See the UI and API READMEs for the options (`--page-objects`, `--data`, `--flow`, `--param`, `--strict`, ...).
+The converters emit Gherkin features written in the shared UI and API step vocabularies, so their output runs in this BDD suite without a generated test file. `recordings/profile-and-dashboard.spec.ts` and `curl/auth.curl` are worked examples; `features/generated-profile-and-dashboard.feature` and `features/generated-auth.feature` hold what they produce and run in the suite. `features/converters.feature` regenerates both outputs and fails if a package upgrade changes them, and it also checks that the converters refuse the wrong kind of input. Typed passwords and curl credentials are read from the environment, never written into the generated features. See the UI and API READMEs for the converter options.
 
 ## Mocking a UI page's runtime API data
 
-`referenced-automation-api` exports `mockApiRoute`, a wrapper around Playwright's own `page.route()` - built there so it's one `import` away from any UI project, including this one:
+`referenced-automation-api` exports `mockApiRoute`, a wrapper around Playwright's own `page.route()` - built there so it's one `import` away from any UI project, including this one. In this repo it is exposed as a Gherkin step in `features/steps/sessionSteps.ts`:
 
-```ts
-import { mockApiRoute } from '@automation/referenced-automation-api';
-
-test('mockApiRoute overrides the same fetch call with mock data instead', async ({ page }) => {
-  await mockApiRoute(page, { url: '**/api/profile', method: 'GET', body: { name: 'Mocked Ada' } });
-
-  await page.goto(`${server.baseUrl}/profile.html`);
-  await expect(page.locator('#profile-name')).toHaveText('Mocked Ada');
-});
+```gherkin
+Given the profile API is mocked, with mockApiRoute, to answer the name "Mocked Ada"
+When I open the page "/profile.html"
+Then the profile name reads "Mocked Ada"
 ```
 
-See `features/mocked-profile.feature` for the full working example (the step `Given the profile API is mocked, with mockApiRoute, to answer the name "Mocked Ada"` in `features/steps/sessionSteps.ts` is the snippet above) - `tests/support/authServer.ts`'s `profile.html` fetches `/api/profile` at runtime; one scenario asserts against the real endpoint's response, the other overrides it with `mockApiRoute` and asserts the mocked value renders instead. `features/hybrid-login.feature` does the same with the UI package's own `the request to "..." returns JSON:` step. See `referenced-automation-api`'s own README ([Mocking](../referenced-automation-api/README.md#mocking)) for the other two mocking tools it ships (`MockServer` for API-level tests, `recordApiTraffic`/`playApiRecording` for record-once-replay-forever).
+See `features/mocked-profile.feature` for the full working example - `tests/support/authServer.ts`'s `profile.html` fetches `/api/profile` at runtime; one scenario asserts against the real endpoint's response, the other overrides it with `mockApiRoute` and asserts the mocked value renders instead. `features/hybrid-login.feature` does the same with the UI package's own `the request to "..." returns JSON:` step. See `referenced-automation-api`'s own README ([Mocking](../referenced-automation-api/README.md#mocking)) for the other two mocking tools it ships (`MockServer` for API-level tests, `recordApiTraffic`/`playApiRecording` for record-once-replay-forever).
 
 ## Quick start
 
@@ -190,14 +184,14 @@ PowerShell, from the repo root (VS Code: Terminal > New Terminal opens it there)
 
 In PowerShell the `.\` is required (`scripts\setup.bat` works only in `cmd.exe`). `--local` needs `referenced-automation-utils`, `referenced-automation-api`, `referenced-automation-ui` and `referenced-automation-sap` checked out next to this repo; it builds them into `..\shared-packages`. Install the browsers again later with `npm run install:browsers`.
 
-**2. Run the tests.** Use forward slashes in a file path (`tests/x.spec.ts`), or select by title:
+**2. Run the tests.** `npm test` is the normal route: it runs `bddgen` first, then the `setup` project and the Gherkin scenarios in the `bdd` project. To run Playwright directly, generate the tests first and select by title or project; the only file under `tests/` that a project runs directly is the setup file, and it too needs forward slashes:
 
 ```powershell
 npm test                                          # everything: bddgen (the Gherkin features), then playwright test
-npx playwright test tests/converters.spec.ts      # one file
+npx playwright test tests/auth.setup.ts --project=setup   # the setup project only
 npx playwright test -g "forged"                   # one title (a part of it is enough)
-npx playwright test --project=chromium            # one project
-npm run test:bdd                                  # only the Gherkin features
+npx playwright test --project=bdd                 # the Gherkin features (after bddgen)
+npm run test:smoke                                # only the @smoke scenarios
 ```
 
 **3. Settings for one run.** PowerShell sets a variable for the whole session, so undo it afterwards (`cmd.exe`: `set BROWSER=firefox && npx playwright test`):
@@ -216,7 +210,7 @@ On a locked-down machine that cannot download browsers, install with `$env:PLAYW
 | `'tsc' is not recognized`, `'bddgen' is not recognized`, `'playwright' is not recognized`, or there is no `node_modules` folder | the install did not run or failed | run `.\scripts\setup.bat` again and read its FIRST error: the later ones are consequences |
 | `The term 'scripts\setup.bat' is not recognized` | PowerShell does not run files from the current folder without a path | `.\scripts\setup.bat` |
 | `Cannot find module '@automation/...'` or `Cannot find module '...dist...'` | a dependency is not installed or not built | run the setup script; `.\scripts\setup.bat --local` builds the sibling repos first (check that `node_modules\@automation\referenced-automation-utils\dist` exists) |
-| `No tests found` | the path pattern matched nothing: a backslash path, another folder, a file that is not a `*.spec.ts` | `npx playwright test tests/converters.spec.ts` (forward slashes) or `-g "title"`; run it from the repo root; the Gherkin features need `bddgen` first, which `npm test` and `npm run test:bdd` run for you |
+| `No tests found` | the path pattern matched nothing: a backslash path, another folder, or the generated BDD tests were not generated yet | `npx playwright test tests/auth.setup.ts --project=setup` (forward slashes) or `-g "title"`; run it from the repo root; the Gherkin features need `bddgen` first, which `npm test` runs for you |
 | `error TS5108: Option 'moduleResolution=node10' has been removed` in `tsconfig.json` (VS Code or a machine with TypeScript 7) | TypeScript 7 removed `moduleResolution: "node"`; it has nothing to do with the Node.js version | `tsconfig.json` now uses `"module": "node16"` and `"moduleResolution": "node16"` (same compiled output): `git pull`, or change those two lines by hand |
 | `Illegal characters in path` mentioning `*.tgz` | an old `clean` script in a sibling repo, which `--local` builds | fixed there (the script is `rimraf --glob dist "*.tgz"`): pull that repo and run `.\scripts\setup.bat --local` again |
 | `Executable doesn't exist ... npx playwright install` | the browsers are not installed | `npx playwright install` (or `npm run install:browsers`); on a locked-down machine `$env:BROWSER = "msedge"` (or `chrome`) uses the browser that is already there |
@@ -347,7 +341,7 @@ $env:BROWSER = "all-devices"; npm test
 
 ## Configuration reference
 
-Every environment variable this repo reads, or that the shared packages read on its behalf, is documented in [`.env.example`](.env.example) (what it is for, where it is read from, accepted values, default, whether it is required, whether it is a secret, an example). Copy the lines you need into `.env.<name>`; put the secrets (`Secret: YES`) in `.env.<name>.local` (template: [`.env.local.example`](.env.local.example); bash `cp .env.local.example .env.qa.local`, PowerShell `Copy-Item .env.local.example .env.qa.local`). `tests/envDocs.spec.ts` fails when the code reads a variable that is not listed, when the file lists one nothing reads, when a block lacks a metadata line, and when this table disagrees with the file.
+Every environment variable this repo reads, or that the shared packages read on its behalf, is documented in [`.env.example`](.env.example) (what it is for, where it is read from, accepted values, default, whether it is required, whether it is a secret, an example). Copy the lines you need into `.env.<name>`; put the secrets (`Secret: YES`) in `.env.<name>.local` (template: [`.env.local.example`](.env.local.example); bash `cp .env.local.example .env.qa.local`, PowerShell `Copy-Item .env.local.example .env.qa.local`). `features/framework-compliance.feature` fails when the code reads a variable that is not listed, when the file lists one nothing reads, when a block lacks a metadata line, and when this table disagrees with the file.
 
 - **Repo-specific keys**: `AUTH_SESSION_KEY`, `API_PASSWORD`, `HYBRID_PASSWORD` (the sample server and its made-up logins), `NPM_REGISTRY_URL`, `USE_LOCAL_PACKAGES`, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD`, `PLAYWRIGHT_DOWNLOAD_HOST`, `AUDIT_RUN_GATES` (the install scripts and `.gitlab-ci.yml`). The `SAP_*` keys are read by the sap package, `REMOTE_*` by utils, `API_VIA_REMOTE` and `REMOTE_API_BASE_URL` by the api package; this repo documents the ones its examples use.
 - **Shared keys** (`createPlaywrightConfig`, the logger, `loadEnv`, defined once in utils): everything from `ENV` to `TZ` except the keys above. Their full reference is [`.env.example` in referenced-automation-utils](https://github.com/achaljoshi/referenced-automation-utils/blob/master/.env.example); the other `REMOTE_*` keys and `docs/REMOTE_DESKTOP.md` are there too, and the other `SAP_GUI_*` keys are in the [sap `.env.example`](https://github.com/achaljoshi/referenced-automation-sap/blob/master/.env.example).
