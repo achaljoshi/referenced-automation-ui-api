@@ -43,15 +43,13 @@ function run(script: string, args: string[]): void {
 When('I run the converter {string} on {string} with --stdout', async ({}: object, converter: string, input: string) => {
   const script = CLIS[converter];
   if (!script) throw new Error(`Unknown converter "${converter}". Use one of: ${Object.keys(CLIS).join(', ')}`);
-  // --test-import is kept from the old spec invocation: the converted converters accept it for
-  // compatibility and it no longer changes the (feature) output.
-  run(script, [input, '--stdout', '--test-import', '../../support/generatedTest']);
+  run(script, [input, '--stdout']);
 });
 
 When('I run the API converter on {string} into a scratch folder', async ({}: object, input: string) => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-api-convert-'));
   state.scratch = scratch;
-  run(CLIS['api-curl-to-playwright'] as string, [input, '--out', scratch, '--test-import', '../../support/generatedTest']);
+  run(CLIS['api-curl-to-playwright'] as string, [input, '--out', scratch]);
   const made = fs.readdirSync(scratch).filter((file) => file.endsWith('.feature'));
   if (made.length === 1) state.generated = fs.readFileSync(path.join(scratch, made[0] as string), 'utf8');
 });
