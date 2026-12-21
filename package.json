@@ -22,8 +22,8 @@
     "security": "automation-audit-gate --allow-unassigned && automation-scan-secrets",
     "audit": "automation-framework-audit --run",
     "audit:quick": "automation-framework-audit",
-    "convert:ui": "ui-codegen-to-playwright recordings --out tests/generated/ui --test-import ../../support/generatedTest",
-    "convert:api": "api-curl-to-playwright curl --out tests/generated/api --test-import ../../support/generatedTest"
+    "convert:ui": "ui-codegen-to-playwright recordings/profile-and-dashboard.spec.ts --out features/generated-profile-and-dashboard.feature",
+    "convert:api": "api-curl-to-playwright curl/auth.curl --out features/generated-auth.feature --force"
   },
   "dependencies": {
     "@automation/referenced-automation-api": "^1.0.0",

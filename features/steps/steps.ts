@@ -13,6 +13,13 @@ registerUiSteps({ Given, When, Then });
 registerApiSteps({ Given, When, Then });
 
 // This project's own steps: the systems around SAP that only this landscape has.
+// One step the API package's converter emits but its shipped vocabulary (registerApiSteps) does not
+// include - in the api repo it is a repo-local step (features/steps/protocols.ts), so this consumer
+// defines it the same way: a GET with redirect following off, remembered as the scenario's response.
+When('I send a GET request to {string} without following redirects', async ({ apiClient, vars, apiScenario }, path: string) => {
+  apiScenario.lastResponse = await apiClient.get(vars.interpolate(path), { maxRedirects: 0 });
+});
+
 Given('the order landscape is running', async ({ landscape, vars }) => {
   vars.set('fulfilmentApi', landscape.api.baseUrl);
 });
