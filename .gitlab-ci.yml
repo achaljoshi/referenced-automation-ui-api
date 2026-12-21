@@ -88,32 +88,9 @@ build:
   # No dist/ artifact - this repo isn't a publishable package, just an install/lint pass before the test jobs below
   # (GitLab jobs don't share a filesystem, so each installs its own dependencies).
 
-# One leg per browser. `--project=$BROWSER` runs that browser's project (and the `setup` login it depends on): the `bdd`
-# project that createPlaywrightConfig appends has no browser of its own, so it must not run in a leg that installed a
-# different one - the Gherkin features (every behaviour of the sample landscape, the accessibility step included) run once, in the
-# `bdd` job below. The legs run the plain specs that remain in tests/ (drift guards, converters, import checks, setup).
-test:
-  stage: test
-  needs: ["build"]
-  parallel:
-    matrix:
-      - BROWSER: [chromium, firefox, webkit]
-  script:
-    - npm ci
-    - npx playwright install "$BROWSER"
-    - HEADLESS=true npx playwright test --project="$BROWSER"
-  artifacts:
-    when: always
-    paths:
-      - test-results/
-      - playwright-report/
-      - allure-results/
-      - logs/
-    reports:
-      junit: test-results/junit.xml
-    expire_in: 30 days
-
-# The Gherkin features, once, in Chromium (`bddgen` turns them into tests first).
+# This repo is BDD-only: every test is a Gherkin scenario in the single `bdd` project (playwright.config.ts has no
+# plain-spec browser projects), so there is one test job - no per-browser matrix legs. `npm test` runs `bddgen`, then
+# the `setup` project (tests/auth.setup.ts) and the `bdd` project it feeds.
 bdd:
   stage: test
   needs: ["build"]
@@ -122,7 +99,7 @@ bdd:
   script:
     - npm ci
     - npx playwright install chromium
-    - HEADLESS=true npm run test:bdd
+    - HEADLESS=true npm test
   artifacts:
     when: always
     paths:
@@ -171,7 +148,7 @@ audit:
 
 pages:
   stage: report
-  needs: ["test", "bdd"]
+  needs: ["bdd"]
   script:
     - npm install -g allure-commandline --silent
     - allure generate allure-results --clean -o public
