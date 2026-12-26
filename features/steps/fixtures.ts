@@ -13,9 +13,16 @@ import { SessionScenario } from './support/sessions';
 // The simulator's own made-up credentials (not real; never commit real ones - use .env.<name>.local or CI variables).
 // API_PASSWORD is the sample server's password: the generated auth feature reads it through {{env:API_PASSWORD}}.
 process.env.API_PASSWORD ??= 'secret';
-process.env.SAP_USER ??= 'TESTUSER';
-process.env.SAP_PASSWORD ??= 'correct-horse';
-process.env.SAP_CLIENT ??= '100';
+
+/** `npm run test:sapgui`: drive the SAP GUI on this machine (or its remote desktop host), not the built-in simulator. */
+const realSap = process.env.SAP_GUI_REAL === 'true';
+
+// Never set for a real SAP: a variable of the process wins over the .env files, so SAP would get these instead of your user.
+if (!realSap) {
+  process.env.SAP_USER ??= 'TESTUSER';
+  process.env.SAP_PASSWORD ??= 'correct-horse';
+  process.env.SAP_CLIENT ??= '100';
+}
 
 /**
  * The ONE test every feature in this repo runs in. It merges the three packages' tests - SAP (`sap`, evidence, cleanup),
@@ -24,9 +31,9 @@ process.env.SAP_CLIENT ??= '100';
  * API step that follows).
  *
  * The sample landscape is in-process so the features run anywhere: SAP is the built-in simulator, the web app is
- * tests/support/authServer.ts, and the systems around SAP are tests/support/orderLandscape.ts. For a real landscape
- * delete these overrides, set SAP_GUI_MODE / BASE_URL / API_BASE_URL in the .env files, and the same features run
- * against the real systems.
+ * tests/support/authServer.ts, and the systems around SAP are tests/support/orderLandscape.ts. With SAP_GUI_REAL=true
+ * (`npm run test:sapgui`) SAP is the real one, set up through SAP_GUI_MODE and the .env files. For a real web app and API
+ * delete those overrides and set BASE_URL / API_BASE_URL.
  */
 // playwright-bdd needs its own `test` underneath; mergeTests combines it with the three packages' tests.
 export const test = mergeTests(bddTest, sapGuiTest, apiTest).extend<
@@ -35,7 +42,7 @@ export const test = mergeTests(bddTest, sapGuiTest, apiTest).extend<
 >({
   sapGuiTransport: [
     async ({}, use) => {
-      await use(() => createSampleSapSystem({ transitionDelayMs: 20 }));
+      await use(realSap ? undefined : () => createSampleSapSystem({ transitionDelayMs: 20 }));
     },
     { scope: 'worker' },
   ],

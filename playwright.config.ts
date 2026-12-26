@@ -1,5 +1,5 @@
 import { devices } from '@playwright/test';
-import { createPlaywrightConfig } from '@automation/referenced-automation-utils';
+import { createPlaywrightConfig, loadEnv } from '@automation/referenced-automation-utils';
 import { defineBddConfig } from 'playwright-bdd';
 
 // Every repo in the family runs Playwright the same way, defined once in
@@ -19,6 +19,12 @@ const bddTestDir = defineBddConfig({
   outputDir: '.features-gen',
 });
 
+// `npm run test:sapgui` sets SAP_GUI_REAL=true: the scenarios tagged @real-sap run against a real SAP GUI, everything else is left out
+// (it uses the simulator's data). One worker: a real SAP GUI is one desktop.
+const realSap = process.env.SAP_GUI_REAL === 'true';
+if (realSap && loadEnv({ dir: __dirname }).getBoolean('SAP_GUI_SIMULATOR', false))
+  throw new Error('SAP_GUI_REAL=true and SAP_GUI_SIMULATOR=true contradict each other: use `npm run test:sapgui` for a real SAP, `npm test` for the fake one.');
+
 export default createPlaywrightConfig({
   dir: __dirname,
   name: '@automation/referenced-automation-ui-api',
@@ -28,17 +34,21 @@ export default createPlaywrightConfig({
     // with 'failures-only' Playwright deletes a passing test's folder while the Allure reporter is still copying those files,
     // which fails the run with ENOENT although every test passed.
     preserveOutput: 'always',
+    ...(realSap ? { workers: 1, fullyParallel: false } : {}),
     // Replace the factory's browser projects with the setup mechanism and the
     // single BDD project. The BDD project explicitly uses desktop Chromium and
     // keeps the SAP GUI attach mode the scenarios were written against.
-    projects: [
-      { name: 'setup', testMatch: /auth\.setup\.ts/ },
-      {
-        name: 'bdd',
-        testDir: bddTestDir,
-        dependencies: ['setup'],
-        use: { ...devices['Desktop Chrome'], sapGuiMode: 'attach' } as Record<string, unknown>,
-      },
-    ],
+    // For a real SAP, SAP_GUI_MODE decides and the sample login is not needed.
+    projects: realSap
+      ? [{ name: 'sapgui', testDir: bddTestDir, grep: /@real-sap\b/, use: { ...devices['Desktop Chrome'] } }]
+      : [
+          { name: 'setup', testMatch: /auth\.setup\.ts/ },
+          {
+            name: 'bdd',
+            testDir: bddTestDir,
+            dependencies: ['setup'],
+            use: { ...devices['Desktop Chrome'], sapGuiMode: 'attach' } as Record<string, unknown>,
+          },
+        ],
   },
 });

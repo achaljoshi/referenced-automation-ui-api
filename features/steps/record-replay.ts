@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { playApiRecording, recordApiTraffic, type ApiRecording, type PlayApiRecordingHandle, type RecordApiTrafficHandle } from '@automation/referenced-automation-api';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { test } from './fixtures';
 
@@ -81,16 +81,11 @@ Then('the saved recording has {int} entry for {string} with status {int}', async
 /** Reads a recording that another scenario may be writing at this moment (the scenarios of one
  *  feature can run in parallel workers): a half-written file is retried, not failed. */
 async function loadRecordingWithRetry(file: string): Promise<ApiRecording> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 8; attempt++) {
-    try {
-      return await readRecording(file);
-    } catch (error) {
-      lastError = error;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
-  throw lastError;
+  let recording: ApiRecording | undefined;
+  await expect(async () => {
+    recording = await readRecording(file);
+  }).toPass({ timeout: 5000, intervals: [250] });
+  return recording as ApiRecording;
 }
 
 Given('the API recording {string} is replayed for {string}', async ({ page, apiClient, sessions }, name: string, pattern: string) => {

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed (audit 2026-12-26)
+- **Dependencies with known vulnerabilities**: `cross-spawn` (critical), `domutils` (through `mailparser`), `unzipper` and `body-parser` are at fixed versions; `npm run security` no longer blocks on them.
+- `engines` says Node 20 or newer: Playwright 1.64 and playwright-bdd already need it, so Node 18 never worked.
+- **`setup --local` reused outdated packages**: a package in `../shared-packages` was taken when its version matched, although the code had changed. It is now rebuilt unless it was built from the source the sibling checkout has (`scripts/package-source.js`).
+
+### Fixed (a real SAP was never reached)
+- Every SAP scenario ran on the built-in simulator and the simulator's user and password won over the `.env` files, so nothing here could run against a real SAP. `npm run test:sapgui` runs the scenarios tagged `@real-sap` (`features/sap-real-connection.feature`) through the real SAP GUI and fails when nothing ran.
+
 ### Changed (tests migrated to Gherkin)
 - The plain specs that exercised product or system behaviour are now scenarios (`playwright-bdd`) and the specs are deleted: `tests/hybridSession.spec.ts` and `tests/mockedProfile.spec.ts` -> `features/hybrid-login.feature`, `features/mocked-profile.feature`; `tests/sessionValidation.spec.ts` -> `features/session-validation.feature`; `tests/storageState.spec.ts` -> `features/saved-login.feature`; `tests/remoteHost.spec.ts` -> `features/remote-host.feature`; `tests/orderToCash.spec.ts` -> `features/order-to-cash-trace.feature`. Every assertion carried over as a step; `@smoke` / `@regression` / `@e2e` are per scenario as the specs had them. `tests/support/DashboardPage.ts` (used only by the deleted specs) is gone.
 - The remaining framework specs are now scenarios too: `envDocs` and `windowsDocs` -> `features/framework-compliance.feature`; `converters` and the generated outputs -> `features/converters.feature`, `features/generated-auth.feature` and `features/generated-profile-and-dashboard.feature`; `utilsMethods` -> `features/utils-contract.feature`; `apiMethods` -> `features/api-contract.feature` (the Category E coverage check converted it as Category B); `sapHelpers` -> `features/sap-ui5-helpers.feature`. `tests/auth.setup.ts` stays as setup infrastructure (decision D2), not a test. README: "Where the behaviours live".

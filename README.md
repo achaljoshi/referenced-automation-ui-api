@@ -90,7 +90,7 @@ What makes the libraries one framework: they share **one `vars`** (a value remem
 npm test              # bddgen && playwright test   (the setup project, then the bdd project; test:smoke / test:regression select scenarios by tag)
 ```
 
-The features run against in-process stand-ins (SAP simulator, the sample web server, the order landscape) so they work anywhere; for real systems remove the overrides in `features/steps/fixtures.ts` (they also fill in `SAP_USER`, `SAP_PASSWORD` and `SAP_CLIENT`, and a value set there beats a `.env` file) and the `sapGuiMode: 'attach'` pin of the `bdd` project in `playwright.config.ts`, then set `SAP_GUI_MODE` / `BASE_URL` / `API_BASE_URL` (see [Configuration reference](#configuration-reference)).
+The features run against in-process stand-ins (SAP simulator, the sample web server, the order landscape) so they work anywhere, and a pass there says nothing about your systems. **Real SAP GUI** (Windows with SAP GUI installed): set `SAP_GUI_MODE`, `SAP_GUI_CONNECTION_NAME`, `SAP_CLIENT` and `SAP_USER` in `.env.<name>` and `SAP_PASSWORD` in `.env.<name>.local`, then run `npm run test:sapgui`. It runs the scenarios tagged `@real-sap` and nothing else, and fails when none of them ran. For a real web app and API remove those overrides in `features/steps/fixtures.ts` and set `BASE_URL` / `API_BASE_URL` (see [Configuration reference](#configuration-reference)).
 
 ## Where the behaviours live
 
@@ -414,8 +414,10 @@ Every environment variable this repo reads, or that the shared packages read on 
 
 | Name | Purpose | Default | Required | Secret |
 |---|---|---|---|---|
-| `SAP_GUI_MODE` | attach or open (sap package; pinned to attach in this repo's tests and `bdd` project) | attach | no | no |
+| `SAP_GUI_MODE` | attach or open (sap package; used by `npm run test:sapgui`, pinned to attach in the `bdd` project) | attach | no | no |
 | `SAP_GUI_SIMULATOR` | Run against the sap package's built-in fake SAP | false | no | no |
+| `SAP_GUI_REAL` | Run only the `@real-sap` scenarios, against the real SAP GUI (`npm run test:sapgui` sets it) | false | no | no |
+| `SAP_SAMPLE_TCODE` | Transaction `features/sap-real-connection.feature` opens | SU3 | no | no |
 | `SAP_GUI_CONNECTION_NAME` | SAP Logon entry to open (open mode) | unset | with open mode, unless a connection string is set | no |
 | `SAP_GUI_CONNECTION_STRING` | Open a system by connection string (open mode) | unset | no | no |
 | `SAP_USER` | SAP user for the logon step | unset (simulator: TESTUSER) | for a real SAP logon | no |

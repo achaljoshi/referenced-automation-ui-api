@@ -2,6 +2,14 @@
 Feature: Framework compliance
   The configuration reference and the Windows documentation agree with the code (the old envDocs and windowsDocs guards, Category C / decision D1)
 
+  # ---- `npm run test:sapgui` means a real SAP GUI ----
+
+  # Points the real run at a remote desktop host that is not configured: it must fail for that reason. If the simulator were
+  # still behind it, the scenarios would pass.
+  Scenario: a run against the real SAP GUI does not fall back to the simulator
+    When I run the real SAP GUI scenarios without any SAP to reach
+    Then that run failed because the real transport had nothing to connect to
+
   # ---- configuration reference: .env.example, README table, .env.local.example (10 tests in the old envDocs spec) ----
 
   Scenario: Discovery is not vacuous: the scan sees what it should

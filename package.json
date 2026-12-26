@@ -5,7 +5,7 @@
   "license": "UNLICENSED",
   "private": true,
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "lint": "eslint . --ext .ts",
@@ -14,6 +14,7 @@
     "test": "bddgen && playwright test",
     "test:smoke": "bddgen && playwright test --grep @smoke",
     "test:regression": "bddgen && playwright test --grep @regression",
+    "test:sapgui": "node scripts/test-sapgui.js",
     "install:browsers": "playwright install --with-deps chromium firefox webkit",
     "allure:generate": "allure generate allure-results --clean -o allure-report",
     "allure:open": "allure open allure-report",
@@ -31,6 +32,7 @@
     "@automation/referenced-automation-utils": "^1.0.1"
   },
   "overrides": {
+    "unzipper": "^0.12.5",
     "uuid": "^11.1.1"
   },
   "devDependencies": {

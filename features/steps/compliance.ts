@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -11,9 +12,34 @@ import { test } from './fixtures';
 // for the move (nothing else imported them). The windowsDocs helpers' root / read / walk are renamed winRoot /
 // winRead / winWalk so both guards can live in one file. This file IS the documentation guard now: the env
 // scan excludes it by name (DOC_GUARDS below), because the negative controls hold synthetic snippets.
-const { Given, Then } = createBdd(test);
+const { Given, When, Then } = createBdd(test);
 
 Given('the repository files as committed', () => {});
+
+// ---- `npm run test:sapgui` means a real SAP GUI ----
+
+let realRun: { status: number | null; output: string } | undefined;
+
+When('I run the real SAP GUI scenarios without any SAP to reach', () => {
+  // Its own output folder and reporter: the run must not touch the report of the run it is part of.
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'real-sapgui-'));
+  const { TEST_WORKER_INDEX: _worker, SAP_USER: _user, SAP_PASSWORD: _password, ...inherited } = process.env;
+  const run = spawnSync(
+    process.execPath,
+    [path.join(root, 'node_modules/@playwright/test/cli.js'), 'test', '--reporter=line', '--retries=0', '--output', output],
+    { cwd: root, encoding: 'utf8', env: { ...inherited, SAP_GUI_REAL: 'true', SAP_GUI_SIMULATOR: 'false', SAP_GUI_TRANSPORT: 'remote', REMOTE_ENABLED: 'false', LOG_TO_FILE: 'false' } },
+  );
+  fs.rmSync(output, { recursive: true, force: true });
+  realRun = { status: run.status, output: run.stdout + run.stderr };
+});
+
+Then('that run failed because the real transport had nothing to connect to', () => {
+  if (!realRun) throw new Error('no run yet: the "When I run the real SAP GUI scenarios" step must come first');
+  check(realRun.output.includes('SAP_GUI_TRANSPORT=remote needs the remote desktop host'), `the real transport was not used:\n${realRun.output}`);
+  check(/\b2 failed\b/.test(realRun.output), `both scenarios should have failed:\n${realRun.output}`);
+  check(!/\b\d+ passed\b/.test(realRun.output), `something passed without an SAP:\n${realRun.output}`);
+  check(realRun.status !== 0, 'the run exited 0');
+});
 
 function check(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
