@@ -5,8 +5,11 @@ import { defineBddConfig } from 'playwright-bdd';
 // Every repo in the family runs Playwright the same way, defined once in
 // utils - see createPlaywrightConfig's doc comment for every env var it reads.
 // This repo is BDD-only (see docs/BDD_CONVERSION.md): every test is a Gherkin
-// scenario. `bddgen` turns features/*.feature + features/steps/*.ts into
-// runnable tests in .features-gen/ (the npm scripts run it first).
+// scenario. `bddgen` turns features/**/*.feature + features/steps/**/*.ts into
+// runnable tests in .features-gen/ (the npm scripts run it first). The globs
+// are recursive since the feature relocation (Phase 2): the SAS scenarios live
+// in features/sas/ (their steps in features/steps/sas/), and the root features
+// stay where they were.
 //
 // tests/auth.setup.ts is setup infrastructure, not a test suite (decision
 // D2): the explicit `setup` project below runs only that file, and the `bdd`
@@ -14,8 +17,8 @@ import { defineBddConfig } from 'playwright-bdd';
 // scenarios start anonymously and one that wants the setup project's login
 // asks for it explicitly with "Given I start already logged in ...".
 const bddTestDir = defineBddConfig({
-  features: 'features/*.feature',
-  steps: 'features/steps/*.ts',
+  features: 'features/**/*.feature',
+  steps: 'features/steps/**/*.ts',
   outputDir: '.features-gen',
 });
 

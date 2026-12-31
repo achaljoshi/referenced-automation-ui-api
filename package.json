@@ -1,7 +1,7 @@
 {
   "name": "@automation/referenced-automation-ui-api",
   "version": "1.0.0",
-  "description": "Composes referenced-automation-ui, referenced-automation-api, referenced-automation-sap, and referenced-automation-utils as plain npm dependencies - zero duplicated framework code. This repo is almost entirely glue: page objects, a tiny sample server, and specs proving these frameworks work together in one test, including sharing session state (a cookie/token) between an API-driven step and a UI step, plus demo coverage of every reusable method each dependency exports.",
+  "description": "Composes referenced-automation-ui, referenced-automation-api, referenced-automation-sap, referenced-automation-sas, and referenced-automation-utils as plain npm dependencies - zero duplicated framework code. This repo is almost entirely glue: page objects, a tiny sample server, and specs proving these frameworks work together in one test, including sharing session state (a cookie/token) between an API-driven step and a UI step, plus demo coverage of every reusable method each dependency exports.",
   "license": "UNLICENSED",
   "private": true,
   "engines": {
@@ -23,11 +23,14 @@
     "audit": "automation-framework-audit --run",
     "audit:quick": "automation-framework-audit",
     "convert:ui": "ui-codegen-to-playwright recordings/profile-and-dashboard.spec.ts --out features/generated-profile-and-dashboard.feature",
-    "convert:api": "api-curl-to-playwright curl/auth.curl --out features/generated-auth.feature --force"
+    "convert:api": "api-curl-to-playwright curl/auth.curl --out features/generated-auth.feature --force",
+    "test:sas-real-smoke": "node scripts/run-sas-real.js @real-smoke",
+    "test:sas-real-samples": "node scripts/run-sas-real.js @real-sample"
   },
   "dependencies": {
     "@automation/referenced-automation-api": "^1.0.0",
     "@automation/referenced-automation-sap": "^1.0.0",
+    "@automation/referenced-automation-sas": "^1.0.0",
     "@automation/referenced-automation-ui": "^1.0.0",
     "@automation/referenced-automation-utils": "^1.0.1"
   },

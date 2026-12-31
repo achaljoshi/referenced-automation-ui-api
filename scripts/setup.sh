@@ -8,7 +8,7 @@
 #
 # Without these packages in a registry yet - or to try a change you have not published - use local mode:
 #   ./scripts/setup.sh --local
-# It builds the sibling repos this one depends on (referenced-automation-utils, referenced-automation-api, referenced-automation-ui, referenced-automation-sap), keeps their .tgz files in
+# It builds the sibling repos this one depends on (referenced-automation-utils, referenced-automation-api, referenced-automation-ui, referenced-automation-sap, referenced-automation-sas), keeps their .tgz files in
 # ../shared-packages and installs those instead. Nothing in package.json or package-lock.json changes. The sibling
 # repos must be checked out next to this one. (USE_LOCAL_PACKAGES=1 does the same.)
 #
@@ -85,9 +85,10 @@ if [ "$LOCAL" = "1" ]; then
   ensure_package referenced-automation-api
   ensure_package referenced-automation-ui
   ensure_package referenced-automation-sap
+  ensure_package referenced-automation-sas
   echo ""
   echo "== Installing dependencies (the @automation packages from ${SHARED_PACKAGES_DIR}; package.json and the lockfile stay as they are) =="
-  npm install --no-save --no-audit --no-fund "$(latest_tarball referenced-automation-utils)" "$(latest_tarball referenced-automation-api)" "$(latest_tarball referenced-automation-ui)" "$(latest_tarball referenced-automation-sap)"
+  npm install --no-save --no-audit --no-fund "$(latest_tarball referenced-automation-utils)" "$(latest_tarball referenced-automation-api)" "$(latest_tarball referenced-automation-ui)" "$(latest_tarball referenced-automation-sap)" "$(latest_tarball referenced-automation-sas)"
 else
   echo ""
   echo "== Installing dependencies from the registry =========================="
