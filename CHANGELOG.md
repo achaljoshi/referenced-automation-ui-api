@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed (feature relocation — Phase 3, 2026-12-31)
+- **Docs only**: `CONTRIBUTING.md` now states the corrected family architecture (2026-12-29): this repo is one of the three consumer repos (`api`, `ui`, `ui-api`) that hold BDD features — and the one where the SAP/SAS scenarios live; `utils`, `sap` and `sas` are utility repos (functions + plain unit tests). No code or tests changed; the utils framework audit's `bdd-plain-spec` rule was rescoped to the consumer repos in the same phase.
+
 ### Changed (feature relocation — Phase 2, 2026-12-31)
 - **The SAS features live here now.** `referenced-automation-sas` is a utility repo again (functions + plain unit tests); its BDD features moved to this consumer: `features/sas/` (Management Console, Enterprise Guide, logon safety - against the stand-in), `features/sas/real/` (the real-program samples and smoke, opt-in as before via `npm run test:sas-real-smoke` / `test:sas-real-samples`), steps in `features/steps/sas/` importing `@automation/referenced-automation-sas` (a new dependency; `setup --local` builds it after sap). `features/sas/smc-create-user.feature` is the recorder converter's committed artefact, kept verbatim and executed here as the drift guard's run-proof. `defineBddConfig` globs are recursive (`features/**/*.feature`, `features/steps/**/*.ts`). Detail: the Phase 2 addendum in docs/BDD_CONVERSION.md.
 
