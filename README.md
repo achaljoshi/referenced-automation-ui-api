@@ -1,6 +1,6 @@
 # referenced-automation-ui-api
 
-Composes [`referenced-automation-ui`](../referenced-automation-ui), [`referenced-automation-api`](../referenced-automation-api), and [`referenced-automation-utils`](../referenced-automation-utils) as plain npm dependencies - **zero duplicated framework code**. This repo's only original content is glue: a tiny sample server, a few steps of its own, and Gherkin scenarios proving both frameworks work together in one test - including sharing session state between an API-driven step and a UI step with no manual token copy-pasting, and mocking a UI page's runtime API data with a helper imported from the API package.
+Composes [`referenced-automation-ui`](../referenced-automation-ui), [`referenced-automation-api`](../referenced-automation-api), [`referenced-automation-sap`](../referenced-automation-sap), [`referenced-automation-sas`](../referenced-automation-sas), and [`referenced-automation-utils`](../referenced-automation-utils) as plain npm dependencies - **zero duplicated framework code**. This repo's only original content is glue: a tiny sample server, a few steps of its own, and Gherkin scenarios proving both frameworks work together in one test - including sharing session state between an API-driven step and a UI step with no manual token copy-pasting, and mocking a UI page's runtime API data with a helper imported from the API package.
 
 ## Why this repo is almost entirely glue
 
@@ -66,6 +66,7 @@ Scenarios that mix SAP, the web UI and APIs, in business language, with one voca
 | UI sentences (`I click the button "Log in"`, `I should see "Welcome back!"`) | `registerUiSteps` in `@automation/referenced-automation-ui` |
 | API sentences (`I send a POST request to "/login" with JSON:`, `the response status is 200`) | `registerApiSteps` in `@automation/referenced-automation-api` |
 | SAP sentences (`I open transaction "VA01"`, `I remember the number from the status bar ... as "order"`) | `registerSapSteps` in `@automation/referenced-automation-sap` |
+| SAS desktop sentences (`SAS Management Console is open and I am logged on`, `I run the program ...`) | `registerDesktopSteps` in `@automation/referenced-automation-sas`; this repo's own SAS steps in `features/steps/sas/` |
 | data sentences (`I generate a random email called "login"`, `the variable "x" matches "..."`) | `registerDataSteps` (UI and API packages carry the same one - register it once) |
 | the scenarios | `features/hybrid-login.feature`, `features/session-validation.feature`, `features/saved-login.feature`, `features/mocked-profile.feature`, `features/remote-host.feature`, `features/order-to-cash.feature`, `features/order-to-cash-trace.feature`, `features/sap-sales-order.feature` |
 | this project's own steps and the scenario state behind them (the sample server's sessions, the remote host, the order trace) | `features/steps/sessionSteps.ts`, `remoteSteps.ts`, `orderSteps.ts`, `features/steps/support/` |
@@ -90,7 +91,7 @@ What makes the libraries one framework: they share **one `vars`** (a value remem
 npm test              # bddgen && playwright test   (the setup project, then the bdd project; test:smoke / test:regression select scenarios by tag)
 ```
 
-The features run against in-process stand-ins (SAP simulator, the sample web server, the order landscape) so they work anywhere, and a pass there says nothing about your systems. **Real SAP GUI** (Windows with SAP GUI installed): set `SAP_GUI_MODE`, `SAP_GUI_CONNECTION_NAME`, `SAP_CLIENT` and `SAP_USER` in `.env.<name>` and `SAP_PASSWORD` in `.env.<name>.local`, then run `npm run test:sapgui`. It runs the scenarios tagged `@real-sap` and nothing else, and fails when none of them ran. For a real web app and API remove those overrides in `features/steps/fixtures.ts` and set `BASE_URL` / `API_BASE_URL` (see [Configuration reference](#configuration-reference)).
+The features run against in-process stand-ins (SAP simulator, the sample web server, the order landscape) so they work anywhere, and a pass there says nothing about your systems. **Real SAP GUI** (Windows with SAP GUI installed): set `SAP_GUI_MODE`, `SAP_GUI_CONNECTION_NAME`, `SAP_CLIENT` and `SAP_USER` in `.env.<name>` and `SAP_PASSWORD` in `.env.<name>.local`, then run `npm run test:sapgui`. It runs the scenarios tagged `@real-sap` and nothing else, and fails when none of them ran. **Real SAS** (a machine with SAS Management Console and Enterprise Guide): the scenarios of `features/sas/real/` are opt-in the same way - `npm run test:sas-real-smoke` and `npm run test:sas-real-samples` set `SAS_REAL_TESTS=true` and run only them (with `SAS_DESKTOP_SIMULATOR=true` they run against the sas package's stand-in instead, which is how the pipeline keeps them honest); in every other run they are skipped, with the reason. For a real web app and API remove those overrides in `features/steps/fixtures.ts` and set `BASE_URL` / `API_BASE_URL` (see [Configuration reference](#configuration-reference)).
 
 ## Where the behaviours live
 
@@ -106,6 +107,9 @@ Every behaviour of the sample landscape is a Gherkin scenario in `features/`, in
 | an order saved in SAP read back from the database, SFTP and fulfilment API; a disagreement, a missing delivery, two orders, the kept order | `features/order-to-cash-trace.feature` | `@e2e` |
 | an order created in SAP reaches the fulfilment API | `features/order-to-cash.feature` | `@e2e` |
 | sales orders in SAP | `features/sap-sales-order.feature` | `@sapgui @smoke` |
+| SAS Management Console and Enterprise Guide against the stand-in desktop (moved from the sas repo, feature relocation Phase 2) | `features/sas/*.feature` | `@sas-desktop` (+ `@smoke` / `@regression` per scenario) |
+| the recorded create-user flow, generated by the sas package's recorder converter and run as committed | `features/sas/smc-create-user.feature` | `@generated @sas-desktop` |
+| the real SAS programs - opt-in, skipped unless asked for (`npm run test:sas-real-smoke` / `test:sas-real-samples`) | `features/sas/real/*.feature` | `@real-smoke` / `@real-sample` |
 | the SAP package's `byControlId` / `waitForUI5Ready` helpers, isolated on a UI5-style page | `features/sap-ui5-helpers.feature` | `@sapgui @smoke` |
 | API traffic recorded through the API steps and replayed inside a UI flow | `features/hybrid-record-replay.feature` | `@hybrid @regression` |
 | the installed utils package's config, logger, placeholders and correlation-id pieces resolve and work | `features/utils-contract.feature` | `@utils @regression` |
@@ -165,7 +169,7 @@ npm test
 npm test
 ```
 
-On Windows read [Windows first run](#windows-first-run) too. `setup.sh`/`setup.bat` run `npm ci`. They first run `npm config set registry "$NPM_REGISTRY_URL"` when that variable is set, so every package - the `@automation/*` ones too (`referenced-automation-utils`, `referenced-automation-api`, `referenced-automation-ui`, `referenced-automation-sap`), each **by the version in `package.json`** - is fetched from your organisation's npm registry. If those packages are not published there yet, or you want to try a change you have not published, run `./scripts/setup.sh --local` (PowerShell: `.\scripts\setup.bat --local`): it builds the sibling repos this one depends on - they must be checked out next to this one - into `../shared-packages` and installs those instead, without touching `package.json` or the lockfile. See "Publishing a package to the registry" in the README of `referenced-automation-utils` (the same section is in `-api`, `-ui` and `-sap`) and [Using a package without a registry](#using-a-package-without-a-registry-local-generation).
+On Windows read [Windows first run](#windows-first-run) too. `setup.sh`/`setup.bat` run `npm ci`. They first run `npm config set registry "$NPM_REGISTRY_URL"` when that variable is set, so every package - the `@automation/*` ones too (`referenced-automation-utils`, `referenced-automation-api`, `referenced-automation-ui`, `referenced-automation-sap`, `referenced-automation-sas`), each **by the version in `package.json`** - is fetched from your organisation's npm registry. If those packages are not published there yet, or you want to try a change you have not published, run `./scripts/setup.sh --local` (PowerShell: `.\scripts\setup.bat --local`): it builds the sibling repos this one depends on - they must be checked out next to this one - into `../shared-packages` and installs those instead, without touching `package.json` or the lockfile. See "Publishing a package to the registry" in the README of `referenced-automation-utils` (the same section is in `-api`, `-ui`, `-sap` and `-sas`) and [Using a package without a registry](#using-a-package-without-a-registry-local-generation).
 
 **Setup stops with a certificate error** (`self-signed certificate in certificate chain`, `unable to get local issuer certificate`)? A company proxy that re-signs HTTPS with its own root certificate is the usual cause. `setup` checks for it first (`scripts/check-tls.js`: the npm registry and, where browsers are installed, the Playwright download host) and prints the exact fix: give Node the company root CA certificate (a `.pem` file from IT) through `NODE_EXTRA_CA_CERTS`, or on Node 22.15 or newer let it read the operating system's certificate store with `NODE_OPTIONS=--use-system-ca`. Do not work around it with `NODE_TLS_REJECT_UNAUTHORIZED=0`: that turns certificate checking off for every Node program started from that shell, npm included. The check connects directly from this machine; it does not use a proxy setting, so a machine that can only reach the registry through a proxy shows "could not connect" and setup carries on. If only the Playwright browser download fails while the registry is fine, skip it with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` and use the Edge or Chrome that is already installed with `BROWSER=msedge` (or `chrome`); setup then no longer checks that host.
 
@@ -343,7 +347,7 @@ $env:BROWSER = "all-devices"; npm test
 
 Every environment variable this repo reads, or that the shared packages read on its behalf, is documented in [`.env.example`](.env.example) (what it is for, where it is read from, accepted values, default, whether it is required, whether it is a secret, an example). Copy the lines you need into `.env.<name>`; put the secrets (`Secret: YES`) in `.env.<name>.local` (template: [`.env.local.example`](.env.local.example); bash `cp .env.local.example .env.qa.local`, PowerShell `Copy-Item .env.local.example .env.qa.local`). `features/framework-compliance.feature` fails when the code reads a variable that is not listed, when the file lists one nothing reads, when a block lacks a metadata line, and when this table disagrees with the file.
 
-- **Repo-specific keys**: `AUTH_SESSION_KEY`, `API_PASSWORD`, `HYBRID_PASSWORD` (the sample server and its made-up logins), `NPM_REGISTRY_URL`, `USE_LOCAL_PACKAGES`, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD`, `PLAYWRIGHT_DOWNLOAD_HOST`, `AUDIT_RUN_GATES` (the install scripts and `.gitlab-ci.yml`). The `SAP_*` keys are read by the sap package, `REMOTE_*` by utils, `API_VIA_REMOTE` and `REMOTE_API_BASE_URL` by the api package; this repo documents the ones its examples use.
+- **Repo-specific keys**: `AUTH_SESSION_KEY`, `API_PASSWORD`, `HYBRID_PASSWORD` (the sample server and its made-up logins), `NPM_REGISTRY_URL`, `USE_LOCAL_PACKAGES`, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD`, `PLAYWRIGHT_DOWNLOAD_HOST`, `AUDIT_RUN_GATES` (the install scripts and `.gitlab-ci.yml`). The `SAP_*` keys are read by the sap package, the `SAS_*` keys by the sas package, `REMOTE_*` by utils, `API_VIA_REMOTE` and `REMOTE_API_BASE_URL` by the api package; this repo documents the ones its examples use.
 - **Shared keys** (`createPlaywrightConfig`, the logger, `loadEnv`, defined once in utils): everything from `ENV` to `TZ` except the keys above. Their full reference is [`.env.example` in referenced-automation-utils](https://github.com/achaljoshi/referenced-automation-utils/blob/master/.env.example); the other `REMOTE_*` keys and `docs/REMOTE_DESKTOP.md` are there too, and the other `SAP_GUI_*` keys are in the [sap `.env.example`](https://github.com/achaljoshi/referenced-automation-sap/blob/master/.env.example).
 - **Read from**: a key is read from `.env` files or the real environment unless the table says "real env only" - then it is read straight from the process environment and a line for it in a `.env` file has no effect (bash `LOG_LEVEL=debug npx playwright test`, PowerShell `$env:LOG_LEVEL = "debug"; npx playwright test`, then `Remove-Item Env:LOG_LEVEL`).
 
@@ -428,6 +432,22 @@ Every environment variable this repo reads, or that the shared packages read on 
 | `SAP_GUI_LOGON_PATH` | Path of saplogon.exe (open mode) | C:\Program Files (x86)\SAP\FrontEnd\SAPgui\saplogon.exe | no | no |
 | `SAP_GUI_TIMEOUT_MS` | Longest one SAP GUI step waits, ms | 30000 | no | no |
 | `SAP_GUI_EVIDENCE` | Evidence attached to the report: off, failure, steps | failure | no | no |
+
+### SAS desktop (read by the sas package)
+
+| Name | Purpose | Default | Required | Secret |
+|---|---|---|---|---|
+| `SAS_REAL_TESTS` | Run the scenarios of the real SAS programs (`features/sas/real`) instead of skipping them (`npm run test:sas-real-smoke` / `test:sas-real-samples` set it) | false | no | no |
+| `SAS_DESKTOP_SIMULATOR` | Use the sas package's built-in stand-in desktop (forced for the default SAS run; with `SAS_REAL_TESTS=true` it runs the real scenarios against the stand-in) | false | no | no |
+| `SAS_USER` | SAS user name the generated feature (`features/sas/smc-create-user.feature`) types | unset (stand-in: its own login) | only against a real SAS | no |
+| `SAS_SMC_PROFILE` | Metadata profile the generated feature names: the entry of the console's connection dialog | unset (stand-in: its own profile) | only when the console asks for a profile | no |
+| `SAS_ASSERT_TIMEOUT_MS` | How long a SAS assertion step keeps re-checking before it fails, ms | 5000 | no | no |
+| `SAS_SAMPLE_TOOL` | Command-line tool the `@real-sample` CLI scenario runs (read-only) through the policy gate | unset | only for that scenario against a real SAS | no |
+| `SAS_SAMPLE_TOOL_ARGS` | Arguments `SAS_SAMPLE_TOOL` is started with | (none) | no | no |
+| `SAS_SAMPLE_TOOL_EXIT` | Exit code `SAS_SAMPLE_TOOL` must end with | 0 | no | no |
+| `SAS_SAMPLE_TOOL_EXPECT` | Regular expression the output of `SAS_SAMPLE_TOOL` must match | unset | no | no |
+| `SAS_SAMPLE_EG_PROJECT` | Project the `@real-sample` Enterprise Guide scenario opens through the object model | unset | only for that scenario against a real SAS | no |
+| `SAS_SAMPLE_SMC_USER` | A user that exists in the real metadata, looked up by the `@real-sample` Management Console scenario | unset | only for that scenario against a real SAS | no |
 
 ### Remote desktop host (read by utils and the api package)
 
