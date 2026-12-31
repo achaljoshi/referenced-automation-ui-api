@@ -8,7 +8,7 @@ REM `npm install` (README: Upgrading a package).
 REM
 REM Without these packages in a registry yet - or to try a change you have not published - use local mode:
 REM   scripts\setup.bat --local
-REM It builds the sibling repos this one depends on (referenced-automation-utils, referenced-automation-api, referenced-automation-ui, referenced-automation-sap), keeps their .tgz
+REM It builds the sibling repos this one depends on (referenced-automation-utils, referenced-automation-api, referenced-automation-ui, referenced-automation-sap, referenced-automation-sas), keeps their .tgz
 REM files in ..\shared-packages and installs those instead. Nothing in package.json or package-lock.json changes. The
 REM sibling repos must be checked out next to this one. (USE_LOCAL_PACKAGES=1 does the same.)
 REM
@@ -50,14 +50,16 @@ if "%LOCAL%"=="1" (
   call :ensure_package referenced-automation-ui
   if errorlevel 1 exit /b 1
   call :ensure_package referenced-automation-sap
+  call :ensure_package referenced-automation-sas
   if errorlevel 1 exit /b 1
   call :latest_tarball referenced-automation-utils TARBALL_0
   call :latest_tarball referenced-automation-api TARBALL_1
   call :latest_tarball referenced-automation-ui TARBALL_2
   call :latest_tarball referenced-automation-sap TARBALL_3
+  call :latest_tarball referenced-automation-sas TARBALL_4
   echo.
   echo == Installing dependencies ^(the @automation packages from %SHARED_PACKAGES_DIR%; package.json and the lockfile stay as they are^) ==
-  call npm install --no-save --no-audit --no-fund "!TARBALL_0!" "!TARBALL_1!" "!TARBALL_2!" "!TARBALL_3!"
+  call npm install --no-save --no-audit --no-fund "!TARBALL_0!" "!TARBALL_1!" "!TARBALL_2!" "!TARBALL_3!" "!TARBALL_4!"
   if errorlevel 1 exit /b 1
 ) else (
   echo.
